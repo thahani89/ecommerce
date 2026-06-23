@@ -1,0 +1,94 @@
+/* Main Navbar */
+
+.navbar {
+  position: relative;
+  width: 1440px;
+  height: 132px;
+  margin: 0 auto;
+  background: #ffffff;
+}
+
+/* Logo */
+
+.logo {
+  position: absolute;
+  width: 65px;
+  height: 30px;
+  left: 687px;
+  top: 20px;
+
+  font-family: "Clash Display", sans-serif;
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 30px;
+
+  color: #22202e;
+  margin: 0;
+}
+
+/* Search */
+
+.search-icon {
+  position: absolute;
+  left: 28px;
+  top: 26px;
+
+  width: 16px;
+  height: 16px;
+
+  border: none;
+  background: transparent;
+  color: #2a254b;
+  cursor: pointer;
+}
+
+/* Cart + User */
+
+.nav-icons {
+  position: absolute;
+  top: 26px;
+  right: 28px;
+
+  display: flex;
+  gap: 16px;
+
+  color: #2a254b;
+}
+
+/* Divider */
+
+.divider {
+  position: absolute;
+  top: 70px;
+  left: 28px;
+  right: 26px;
+
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+/* Main Links */
+
+.nav-links {
+  position: absolute;
+  top: 90px;
+  left: 382px;
+
+  display: flex;
+  gap: 44px;
+}
+
+.nav-links a {
+  text-decoration: none;
+
+  font-family: "Satoshi", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 22px;
+
+  color: #726e8d;
+  transition: 0.3s;
+}
+
+.nav-links a:hover {
+  color: #2a254b;
+}
