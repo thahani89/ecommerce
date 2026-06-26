@@ -1,184 +1,309 @@
-import { useParams } from "react-router-dom";
-
-const categoryData = {
-  "plant-pots": {
-    title: "Plant Pots",
-    banner: "/plant-pots-banner.jpg",
-    products: [
-      { id: 1, name: "Modern Pot", price: "£45", image: "/pot1.png" },
-      { id: 2, name: "Clay Pot", price: "£35", image: "/pot2.png" },
-      { id: 3, name: "Stone Pot", price: "£55", image: "/pot3.png" },
-    ],
-  },
-
-  ceramics: {
-    title: "Ceramics",
-    banner: "/ceramics-banner.jpg",
-    products: [
-      { id: 1, name: "Ceramic Vase", price: "£125", image: "/image3.png" },
-      { id: 2, name: "Ceramic Bowl", price: "£85", image: "/bowl.png" },
-      { id: 3, name: "Ceramic Set", price: "£180", image: "/set.png" },
-    ],
-  },
-
-  tables: {
-    title: "Tables",
-    banner: "/tables-banner.jpg",
-    products: [
-      { id: 1, name: "Wood Table", price: "£499", image: "/table1.png" },
-      { id: 2, name: "Coffee Table", price: "£299", image: "/table2.png" },
-    ],
-  },
-
-  chairs: {
-    title: "Chairs",
-    banner: "/chairs-banner.jpg",
-    products: [
-      { id: 1, name: "Dandy Chair", price: "£250", image: "/chair.png" },
-      { id: 2, name: "Luxury Chair", price: "£350", image: "/chair2.png" },
-    ],
-  },
-
-  crockery: {
-    title: "Crockery",
-    banner: "/crockery-banner.jpg",
-    products: [
-      { id: 1, name: "Plate Set", price: "£120", image: "/plate.png" },
-      { id: 2, name: "Serving Bowl", price: "£95", image: "/bowl2.png" },
-    ],
-  },
-
-  tableware: {
-    title: "Tableware",
-    banner: "/tableware-banner.jpg",
-    products: [
-      { id: 1, name: "Luxury Spoon Set", price: "£75", image: "/spoon.png" },
-      { id: 2, name: "Dining Set", price: "£250", image: "/dining.png" },
-    ],
-  },
-
-  cutlery: {
-    title: "Cutlery",
-    banner: "/cutlery-banner.jpg",
-    products: [
-      { id: 1, name: "Knife Set", price: "£95", image: "/knife.png" },
-      { id: 2, name: "Premium Set", price: "£150", image: "/cutlery2.png" },
-    ],
-  },
-};
+import { useParams, Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import API from "../api";
 
 export default function CategoryPage() {
+
   const { category } = useParams();
 
-  const data = categoryData[category];
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  if (!data) {
-    return <h1>Category Not Found</h1>;
+  useEffect(() => {
+
+    fetchProducts();
+
+  }, [category]);
+
+  const fetchProducts = async () => {
+
+    try {
+
+      setLoading(true);
+
+      let response;
+
+      try {
+
+        response = await API.get(
+          `/products/?category=${category}`
+        );
+
+      } catch {
+
+        response = null;
+
+      }
+
+      if (
+        response &&
+        Array.isArray(response.data) &&
+        response.data.length
+      ) {
+
+        setProducts(response.data);
+
+      } else {
+
+        const res = await API.get("/products/");
+
+        const filtered = res.data.filter(
+          (product) =>
+            product.category?.slug === category ||
+            product.category === category ||
+            (
+              typeof product.category === "string" &&
+              product.category
+                .toLowerCase()
+                .replace(/\s+/g, "-") === category
+            )
+        );
+
+        setProducts(filtered);
+
+      }
+
+    } catch (err) {
+
+      console.log(err);
+
+      setProducts([]);
+
+    } finally {
+
+      setLoading(false);
+
+    }
+
+  };
+
+  if (loading) {
+
+    return (
+
+      <section className="category-page">
+
+        <div className="products-grid">
+
+          <h2>Loading...</h2>
+
+        </div>
+
+      </section>
+
+    );
+
   }
 
   return (
+
     <>
+
       <section className="category-page">
-        <div
-          className="banner"
-          style={{
-            backgroundImage: `url(${data.banner})`,
-          }}
-        >
-          <h1>{data.title}</h1>
-        </div>
 
         <div className="products-grid">
-          {data.products.map((product) => (
-            <div
-              key={product.id}
-              className="product-card"
-            >
-              <img
-                src={product.image}
-                alt={product.name}
-              />
 
-              <h3>{product.name}</h3>
+          {products.length > 0 ? (
 
-              <p>{product.price}</p>
+            products.map((product) => (
 
-              <button>Add to Cart</button>
-            </div>
-          ))}
+              <Link
+                key={product.id}
+                to={`/product/${product.id}`}
+                className="product-link"
+              >
+
+                <div className="product-card">
+
+                  <div className="product-image">
+
+                    <img
+                      src={`http://127.0.0.1:8000${product.image}`}
+                      alt={product.name}
+                    />
+
+                  </div>
+
+                  <div className="product-info">
+
+                    <h3>
+
+                      {product.name}
+
+                    </h3>
+
+                    <p>
+
+                      £{product.price}
+
+                    </p>
+
+                    <span className="view-details">
+
+                      View Details →
+
+                    </span>
+
+                  </div>
+
+                </div>
+
+              </Link>
+
+            ))
+
+          ) : (
+
+            <h2>
+
+              No products found in this category.
+
+            </h2>
+
+          )}
+
         </div>
+
       </section>
 
       <style>{`
-        .category-page{
-          min-height:100vh;
-          background:#fff;
-        }
+      .category-page{
+  width:100%;
+  padding:60px 24px;
+  background:#fff;
+  box-sizing:border-box;
+}
 
-        .banner{
-          height:300px;
-          background-size:cover;
-          background-position:center;
-          display:flex;
-          align-items:center;
-          justify-content:center;
-        }
+.products-grid{
+  max-width:1280px;
+  margin:auto;
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:32px;
+}
 
-        .banner h1{
-          color:white;
-          font-size:48px;
-          font-family:'Clash Display';
-        }
+.product-link{
+  text-decoration:none;
+  color:inherit;
+  display:block;
+}
 
-        .products-grid{
-          max-width:1280px;
-          margin:60px auto;
-          padding:0 20px;
-          display:grid;
-          grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
-          gap:24px;
-        }
+.product-card{
+  background:#fff;
+  border-radius:10px;
+  overflow:hidden;
+  transition:.35s;
+  cursor:pointer;
+}
 
-        .product-card{
-          display:flex;
-          flex-direction:column;
-          gap:16px;
-        }
+.product-card:hover{
+  transform:translateY(-8px);
+}
 
-        .product-card img{
-          width:100%;
-          height:350px;
-          object-fit:cover;
-          background:#F9F9F9;
-        }
+.product-image{
+  width:100%;
+  height:320px;
+  overflow:hidden;
+  background:#f8f8f8;
+}
 
-        .product-card h3{
-          margin:0;
-          color:#2A254B;
-        }
+.product-image img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  transition:.35s;
+}
 
-        .product-card p{
-          margin:0;
-        }
+.product-card:hover img{
+  transform:scale(1.05);
+}
 
-        .product-card button{
-          height:50px;
-          border:none;
-          background:#2A254B;
-          color:white;
-          cursor:pointer;
-        }
+.product-info{
+  padding:20px;
+}
 
-        @media(max-width:768px){
-          .banner{
-            height:220px;
-          }
+.product-info h3{
+  margin:0;
+  font-size:22px;
+  color:#2A254B;
+  font-family:"Clash Display",sans-serif;
+}
 
-          .banner h1{
-            font-size:32px;
-          }
-        }
-      `}</style>
+.product-info p{
+  margin:12px 0;
+  font-size:18px;
+  color:#2A254B;
+}
+
+.view-details{
+  color:#4E4D93;
+  font-weight:600;
+  transition:.3s;
+}
+
+.product-card:hover .view-details{
+  color:#2A254B;
+  padding-left:8px;
+}
+
+.products-grid h2{
+  grid-column:1/-1;
+  text-align:center;
+  padding:80px 0;
+  color:#2A254B;
+}
+
+@media(max-width:992px){
+
+.products-grid{
+grid-template-columns:repeat(2,1fr);
+}
+
+}
+
+@media(max-width:768px){
+
+.category-page{
+padding:40px 18px;
+}
+
+.products-grid{
+grid-template-columns:1fr;
+}
+
+.product-image{
+height:280px;
+}
+
+.product-info h3{
+font-size:20px;
+}
+
+}
+
+@media(max-width:480px){
+
+.product-image{
+height:240px;
+}
+
+.product-info{
+padding:16px;
+}
+
+.product-info h3{
+font-size:18px;
+}
+
+.product-info p{
+font-size:16px;
+}
+
+}
+`}</style>
+
     </>
+
   );
+
 }

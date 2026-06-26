@@ -1,3 +1,4 @@
+import React, { useState, useEffect } from "react";
 import {
   User,
   Mail,
@@ -6,7 +7,21 @@ import {
   Package,
 } from "lucide-react";
 
+import API from "../api"; // Adjust path if needed
+
 export default function Profile() {
+  const [orders, setOrders] = useState([]);
+
+  useEffect(() => {
+    API.get("/orders/")
+      .then((res) => {
+        setOrders(res.data);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch orders:", err);
+      });
+  }, []);
+
   return (
     <>
       <section className="profile-page">
@@ -17,7 +32,7 @@ export default function Profile() {
               <User size={50} />
             </div>
 
-            <h2></h2>
+            <h2>User Profile</h2>
             <p>Premium Customer</p>
 
             <button>Edit Profile</button>
@@ -28,30 +43,42 @@ export default function Profile() {
 
             <div className="info-item">
               <Mail size={18} />
-              <span></span>
+              <span>user@example.com</span>
             </div>
 
             <div className="info-item">
               <Phone size={18} />
-              <span></span>
+              <span>+91 9876543210</span>
             </div>
 
             <div className="info-item">
               <MapPin size={18} />
-              <span></span>
+              <span>Kerala, India</span>
             </div>
 
             <h3>Recent Orders</h3>
 
-            <div className="order-card">
-              <Package size={18} />
-              <span></span>
-            </div>
-
-            <div className="order-card">
-              <Package size={18} />
-              <span></span>
-            </div>
+            {orders.length > 0 ? (
+              orders.slice(0, 5).map((order) => (
+                <div
+                  key={order.id}
+                  className="order-card"
+                >
+                  <Package size={18} />
+                  <span>
+                    Order #{order.id}
+                    {order.status && ` - ${order.status}`}
+                    {order.total_amount &&
+                      ` - ₹${order.total_amount}`}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className="order-card">
+                <Package size={18} />
+                <span>No orders found</span>
+              </div>
+            )}
           </div>
 
         </div>
@@ -108,6 +135,7 @@ export default function Profile() {
           color:#fff;
           border:none;
           cursor:pointer;
+          border-radius:8px;
         }
 
         .info-item,

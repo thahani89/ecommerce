@@ -1,48 +1,145 @@
-import { Trash2, Plus, Minus } from "lucide-react";
+import { useCart } from "../context/CartContext";
+import { useAuth } from "../utils/auth";
+import { Link } from "react-router-dom";
+import API from "../api";
 import { useState } from "react";
 
 export default function Cart() {
-  const [cartItems, setCartItems] = useState([
-    {
-      id: 1,
-      name: "The Dandy Chair",
-      price: 250,
-      quantity: 1,
-      image: "/image1.png",
-    },
-    {
-      id: 2,
-      name: "Rustic Vase Set",
-      price: 155,
-      quantity: 2,
-      image: "/image2.png",
-    },
-  ]);
+  const { cart, cartLoading, updateItem, removeItem } = useCart();
+  const authenticated = useAuth();
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const subtotal = cart.reduce(
+    (sum, item) => sum + (item.price || item.product?.price || 0) * (item.quantity || item.qty || item.count || 1),
+    0
+  );
 
-  const updateQuantity = (id, type) => {
-    setCartItems((items) =>
-      items.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              quantity:
-                type === "inc"
-                  ? item.quantity + 1
-                  : Math.max(1, item.quantity - 1),
-            }
-          : item
-      )
+  const getCartItemId = (item) => {
+    return (
+      item.product?.id ||
+      item.product?.pk ||
+      item.product_id ||
+      item.product?.product_id ||
+      item.id ||
+      item.cart_item_id ||
+      item.line_item_id ||
+      null
     );
   };
 
-  const removeItem = (id) => {
-    setCartItems(cartItems.filter((item) => item.id !== id));
+  const findImageField = (obj, visited = new Set()) => {
+    if (!obj || typeof obj !== "object") return null;
+    if (visited.has(obj)) return null;
+    visited.add(obj);
+
+    for (const [key, value] of Object.entries(obj)) {
+      if (typeof value === "string") {
+        const normalized = value.trim();
+        if (/^(https?:)?\/\/.+\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(normalized)) {
+          return normalized.startsWith("http") ? normalized : `http:${normalized}`;
+        }
+        if (/^(\/media\/|\/uploads\/|\/static\/).+\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(normalized)) {
+          return normalized;
+        }
+        if (/\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(normalized) && normalized.includes("/")) {
+          return normalized;
+        }
+      }
+
+      if (typeof value === "object") {
+        const nested = findImageField(value, visited);
+        if (nested) return nested;
+      }
+    }
+
+    return null;
   };
 
-  const subtotal = cartItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
+  const getImageUrl = (item) => {
+    const imageField =
+      item.image ||
+      item.image_url ||
+      item.product?.image ||
+      item.product?.image_url ||
+      item.product?.thumbnail ||
+      item.product?.thumbnail?.url ||
+      item.product?.image?.url ||
+      findImageField(item);
+
+    if (!imageField) {
+      console.debug("Cart item missing image field:", item);
+      return null;
+    }
+
+    return imageField.startsWith("http")
+      ? imageField
+      : `http://127.0.0.1:8000${imageField}`;
+  };
+
+  const getStockValue = (item) => {
+    const stockFields = [
+      "available_quantity",
+      "quantity_available",
+      "stock_quantity",
+      "stock",
+      "count_in_stock",
+      "in_stock",
+      "available",
+      "quantity",
+      "qty",
+    ];
+
+    const source = item.product || item;
+    for (const field of stockFields) {
+      const value = source?.[field];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        return value;
+      }
+      if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
+        return Number(value);
+      }
+    }
+
+    return null;
+  };
+
+  const checkout = async () => {
+    if (!authenticated) {
+      alert("Please log in to checkout.");
+      return;
+    }
+
+    try {
+      const res = await API.post("/orders/create/");
+      alert(`Order #${res.data.order_id} created`);
+    } catch (err) {
+      alert("Checkout failed");
+    }
+  };
+
+  if (cartLoading) {
+    return (
+      <section className="cart-page">
+        <div className="cart-container">
+          <h1>Shopping Cart</h1>
+          <p>Loading cart...</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (!authenticated && !cart.length) {
+    return (
+      <section className="cart-page">
+        <div className="cart-container">
+          <h1>Shopping Cart</h1>
+          <p>Please log in to view your cart.</p>
+          <Link to="/login" className="checkout-btn">
+            Go to Login
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -52,43 +149,114 @@ export default function Cart() {
 
           <div className="cart-layout">
             <div className="cart-items">
-              {cartItems.map((item) => (
-                <div className="cart-item" key={item.id}>
-                  <img src={item.image} alt={item.name} />
+              {cart.length ? (
+                cart.map((item) => {
+                  const imageUrl = getImageUrl(item);
+                  return (
+                    <div className="cart-item" key={item.id || item.product?.id || item.product?.pk || Math.random()}>
+                      {imageUrl ? (
+                        <img src={imageUrl} alt={item.name || item.product?.name || "Cart item"} />
+                      ) : (
+                        <div className="cart-image-placeholder">No image</div>
+                      )}
 
-                  <div className="cart-info">
-                    <h3>{item.name}</h3>
-                    <p>£{item.price}</p>
+                      <div className="cart-info">
+  <h3>{item.name || item.product?.name}</h3>
 
-                    <div className="qty-controls">
-                      <button
-                        onClick={() =>
-                          updateQuantity(item.id, "dec")
-                        }
-                      >
-                        <Minus size={16} />
-                      </button>
+  <p className="price">
+    £{item.price || item.product?.price}
+  </p>
 
-                      <span>{item.quantity}</span>
+  <div className="qty-controls">
+    <button
+      onClick={() => {
+        const currentQty =
+          item.quantity || item.qty || item.count || 1;
+        const itemId = getCartItemId(item);
 
-                      <button
-                        onClick={() =>
-                          updateQuantity(item.id, "inc")
-                        }
-                      >
-                        <Plus size={16} />
-                      </button>
+        if (currentQty > 1) {
+          updateItem(itemId, currentQty - 1);
+        } else {
+          removeItem(itemId);
+        }
+      }}
+    >
+      −
+    </button>
+
+    <span>{item.quantity || item.qty || item.count || 1}</span>
+
+    <button
+      disabled={(() => {
+        const availableStock = getStockValue(item);
+        const currentQty =
+          item.quantity || item.qty || item.count || 1;
+
+        if (availableStock == null) return false;
+
+        return (
+          Math.max(availableStock - currentQty, 0) === 0
+        );
+      })()}
+      onClick={() => {
+        const currentQty =
+          item.quantity || item.qty || item.count || 1;
+        const itemId = getCartItemId(item);
+
+        updateItem(itemId, currentQty + 1);
+      }}
+    >
+      +
+    </button>
+  </div>
+
+  {(() => {
+    const availableStock = getStockValue(item);
+    const currentQty =
+      item.quantity || item.qty || item.count || 1;
+
+    if (availableStock == null) {
+      return null;
+    }
+
+    const remainingStock = Math.max(
+      availableStock - currentQty,
+      0
+    );
+
+    return remainingStock === 0 ? (
+      <p className="stock-label out-of-stock">
+        Out of stock
+      </p>
+    ) : (
+      <p className="stock-label">
+        Remaining:
+        <strong> {remainingStock}</strong>
+      </p>
+    );
+  })()}
+  <button
+  className="size-chart-btn"
+  onClick={() => setSelectedProduct(item.product || item)}
+>
+  View Size Chart
+</button>
+
+  <button
+    className="delete-btn"
+    onClick={() =>
+      removeItem(getCartItemId(item))
+    }
+  >
+    Remove
+  </button>
+</div>
                     </div>
-                  </div>
-
-                  <button
-                    className="delete-btn"
-                    onClick={() => removeItem(item.id)}
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              ))}
+                  );
+                })
+              ) : (
+                <p>Your cart is empty.</p>
+              )}
             </div>
 
             <div className="cart-summary">
@@ -109,14 +277,64 @@ export default function Cart() {
                 <span>£{subtotal}</span>
               </div>
 
-              <button className="checkout-btn">
-                Proceed to Checkout
+              <button
+                className="checkout-btn"
+                onClick={checkout}
+              >
+                {authenticated ? "Proceed to Checkout" : "Login to Checkout"}
               </button>
             </div>
           </div>
         </div>
       </section>
+{selectedProduct && (
+  <div
+    className="size-chart-overlay"
+    onClick={() => setSelectedProduct(null)}
+  >
+    <div
+      className="size-chart-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="size-header">
+        <h2>Size Chart</h2>
 
+        <button
+          className="close-size"
+          onClick={() => setSelectedProduct(null)}
+        >
+          ✕
+        </button>
+      </div>
+
+      <table className="size-table">
+  <thead>
+    <tr>
+      <th>Size</th>
+      <th>Width</th>
+      <th>Depth</th>
+      <th>Height</th>
+      <th>Diameter</th>
+      <th>Capacity</th>
+    </tr>
+  </thead>
+
+  <tbody>
+    {(selectedProduct?.sizes || []).map((size) => (
+      <tr key={size.id}>
+        <td>{size.size_name}</td>
+        <td>{size.width ? `${size.width} ${size.unit}` : "-"}</td>
+        <td>{size.depth ? `${size.depth} ${size.unit}` : "-"}</td>
+        <td>{size.height ? `${size.height} ${size.unit}` : "-"}</td>
+        <td>{size.diameter ? `${size.diameter} ${size.unit}` : "-"}</td>
+        <td>{size.capacity || "-"}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+    </div>
+  </div>
+)}
       <style>{`
         .cart-page{
           padding:80px 24px;
@@ -163,31 +381,90 @@ export default function Cart() {
           border-radius:8px;
         }
 
-        .cart-info{
-          flex:1;
-        }
-
-        .qty-controls{
+        .cart-image-placeholder{
+          width:120px;
+          height:120px;
+          background:#F1F1F1;
+          border-radius:8px;
           display:flex;
           align-items:center;
-          gap:12px;
-          margin-top:10px;
+          justify-content:center;
+          color:#777;
+          font-size:14px;
         }
 
-        .qty-controls button{
-          border:none;
-          background:#F1F1F1;
-          width:32px;
-          height:32px;
-          cursor:pointer;
-        }
+        .cart-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
 
-        .delete-btn{
-          border:none;
-          background:none;
-          cursor:pointer;
-          color:red;
-        }
+.price {
+  margin: 8px 0 14px;
+  font-size: 18px;
+  color: #2A254B;
+}
+
+.qty-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.qty-controls button {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 6px;
+  background: #f1f1f1;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.qty-controls button:hover:not(:disabled) {
+  background: #e4e4e4;
+}
+
+.qty-controls button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.qty-controls span {
+  min-width: 20px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.stock-label {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #555;
+}
+
+.stock-label strong {
+  color: #2A254B;
+}
+
+.stock-label.out-of-stock {
+  color: #d32f2f;
+  font-weight: 600;
+}
+
+.delete-btn {
+  margin-top: 16px;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: #d32f2f;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.delete-btn:hover {
+  text-decoration: underline;
+}
 
         .cart-summary{
           background:#fff;
@@ -216,7 +493,7 @@ export default function Cart() {
           cursor:pointer;
           margin-top:20px;
         }
-
+        
         @media(max-width:768px){
           .cart-layout{
             grid-template-columns:1fr;
@@ -227,6 +504,75 @@ export default function Cart() {
             text-align:center;
           }
         }
+          .size-chart-btn{
+  margin-top:12px;
+  padding:10px 18px;
+  border:1px solid #2A254B;
+  background:#fff;
+  color:#2A254B;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:14px;
+  transition:.3s;
+}
+
+.size-chart-btn:hover{
+  background:#2A254B;
+  color:#fff;
+}
+
+.size-chart-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.55);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  z-index:9999;
+}
+
+.size-chart-modal{
+  width:700px;
+  max-width:95%;
+  background:#fff;
+  border-radius:12px;
+  padding:28px;
+}
+
+.size-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:20px;
+}
+
+.close-size{
+  border:none;
+  background:none;
+  font-size:22px;
+  cursor:pointer;
+}
+
+.size-table{
+  width:100%;
+  border-collapse:collapse;
+}
+
+.size-table th{
+  background:#2A254B;
+  color:#fff;
+  padding:14px;
+}
+
+.size-table td{
+  padding:14px;
+  text-align:center;
+  border:1px solid #ddd;
+}
+
+.size-table tr:nth-child(even){
+  background:#f8f8f8;
+}
       `}</style>
     </>
   );

@@ -1,52 +1,51 @@
+import { useState, useEffect } from "react";
+import API from "../api";
+import { useCart } from "../context/CartContext";
+
 export default function Listings() {
-  const products = [
-    {
-      name: "The Dandy Chair",
-      price: "£250",
-      image: "/image1.png",
-    },
-    {
-      name: "Rustic Vase Set",
-      price: "£155",
-      image: "/image2.png",
-    },
-    {
-      name: "The Silky Vase",
-      price: "£125",
-      image: "/image3.png",
-    },
-    {
-      name: "The Lucy Lamp",
-      price: "£399",
-      image: "/image4.png",
-    },
-  ];
+  const [products, setProducts] = useState([]);
+  const { addItem } = useCart();
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const response = await API.get("/products/");
+        setProducts(response.data);
+      } catch (error) {
+        console.error("Error fetching products:", error);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+  const addToCart = async (product) => {
+    await addItem(product, 1);
+  };
 
   return (
     <section className="listings">
       <div className="listings-container">
-        <h2 className="listings-title">
-          New ceramics
-        </h2>
+        <h2 className="listings-title">Our Products</h2>
 
         <div className="products-grid">
           {products.map((product, index) => (
             <div
-              key={index}
+              key={product.id || index}
               className="product-card"
               data-aos="fade-up"
               data-aos-delay={index * 150}
             >
               <div className="product-image">
                 <img
-                  src={product.image}
+                  src={`http://127.0.0.1:8000${product.image}`}
                   alt={product.name}
                 />
               </div>
 
               <div className="product-info">
                 <h4>{product.name}</h4>
-                <p>{product.price}</p>
+                <p>£{product.price}</p>
+                <button className="add-to-cart" onClick={() => addToCart(product)}>Add to cart</button>
               </div>
             </div>
           ))}
@@ -160,14 +159,12 @@ export default function Listings() {
           background: #EBE8F4;
         }
 
-        /* Large Tablet */
         @media (max-width: 1200px) {
           .products-grid {
             grid-template-columns: repeat(3, 1fr);
           }
         }
 
-        /* Tablet */
         @media (max-width: 992px) {
           .listings {
             padding: 64px 20px;
@@ -182,7 +179,6 @@ export default function Listings() {
           }
         }
 
-        /* Mobile */
         @media (max-width: 768px) {
           .listings {
             padding: 48px 16px;
@@ -214,7 +210,6 @@ export default function Listings() {
           }
         }
 
-        /* Small Mobile */
         @media (max-width: 576px) {
           .products-grid {
             grid-template-columns: 1fr;

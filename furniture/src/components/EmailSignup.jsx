@@ -1,3 +1,14 @@
+const subscribe = async () => {
+
+  await API.post(
+    "/newsletter/subscribe/",
+    {
+      email
+    }
+  );
+
+  alert("Subscribed");
+};
 export default function EmailSignup() {
   return (
     <section className="signup-section">
